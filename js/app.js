@@ -969,6 +969,56 @@ function formatFileDate(date) {
     + `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
+// Windows(NTFS)のファイル名に使えない文字を、見た目の近い全角文字に置き換えるための対応表
+const INVALID_FILENAME_CHARS = {
+  '\\': '＼', '/': '／', ':': '：', '*': '＊', '?': '？',
+  '"': '＂', '<': '＜', '>': '＞', '|': '｜',
+};
+
+// Windowsで予約されているデバイス名(拡張子付きでもファイル名に使えない)
+const RESERVED_FILENAME_RE = /^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])$/i;
+
+// 拡張子を除いたファイル名の最大文字数(NTFSの上限255文字から拡張子分を差し引いて余裕を持たせる)
+const MAX_FILENAME_BASE_LENGTH = 200;
+
+// 文字列をWindows(NTFS)で使用可能なファイル名(拡張子なし)に変換する
+function toSafeFileName(name) {
+  let safe = name
+    // 使用不可の記号を全角文字に置き換える
+    .replace(/[\\/:*?"<>|]/g, (c) => INVALID_FILENAME_CHARS[c])
+    // 制御文字(改行・タブなど)は空白に置き換える
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    // 末尾のピリオドと空白はWindowsでは自動的に削除されるため取り除く
+    .replace(/[. ]+$/, '')
+    .trim();
+  // 予約デバイス名と一致する場合は末尾に「_」を付けて回避する
+  if (RESERVED_FILENAME_RE.test(safe)) safe += '_';
+  // 長すぎる場合は切り詰める
+  // (NTFSはUTF-16の単位で長さを数えるため、サロゲートペアを壊さないよう1文字ずつ足していく)
+  if (safe.length > MAX_FILENAME_BASE_LENGTH) {
+    let cut = '';
+    for (const ch of safe) {
+      if (cut.length + ch.length > MAX_FILENAME_BASE_LENGTH) break;
+      cut += ch;
+    }
+    safe = cut.replace(/[. ]+$/, '');
+  }
+  return safe;
+}
+
+// エクスポートするファイル名を決める
+// (再生リストを選択している場合はリスト名を「_」で結合した名前、未選択なら既定名に、日時を付ける)
+function exportFileName(targets) {
+  const date = formatFileDate(new Date());
+  const hasSelection = playlists.some((p) => selectedListIds.has(p.id));
+  if (hasSelection) {
+    const base = toSafeFileName(targets.map((p) => p.name).join('_'));
+    // 置換の結果が空になった場合は既定名にする
+    if (base) return `${base}-${date}.json`;
+  }
+  return `yamaplayer-playlists-${date}.json`;
+}
+
 // エクスポート対象の再生リストを返す
 // (チェックされたリストがあればそれだけを画面の並び順で、無ければ全てのリスト)
 function getExportTargets() {
@@ -1004,7 +1054,7 @@ function exportJson() {
   // 一時的なリンクを作ってクリックし、ダウンロードさせる
   const a = document.createElement('a');
   a.href = url;
-  a.download = `yamaplayer-playlists-${formatFileDate(new Date())}.json`;
+  a.download = exportFileName(targets);
   document.body.appendChild(a);
   a.click();
   a.remove();
