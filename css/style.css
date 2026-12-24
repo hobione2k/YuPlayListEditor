@@ -798,8 +798,36 @@ body.is-file-dragging::before {
   min-width: 0;
 }
 
+/* タイトルとYouTubeで開くボタンを横に並べる行 */
+.item-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+/* YouTubeで開くボタン(タイトル横の小さなアイコンリンク) */
+.open-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.open-link:hover,
+.open-link:focus-visible {
+  color: #fff;
+  background: var(--accent);
+}
+
 .item-title {
-  margin: 0 0 4px;
+  min-width: 0;
+  margin: 0;
   font-size: 0.9rem;
   font-weight: 600;
   display: -webkit-box;

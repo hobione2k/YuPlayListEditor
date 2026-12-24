@@ -518,7 +518,25 @@ function createItemElement(listId, item) {
   const meta = document.createElement('div');
   meta.className = 'item-meta';
   meta.append(mode, url);
-  info.append(title, meta);
+  // YouTubeで開くリンク(タイトルの横に表示するアイコンボタン。新しいタブで開く)
+  const open = document.createElement('a');
+  open.className = 'open-link';
+  open.href = item.url;
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  open.title = 'YouTubeで開く';
+  open.setAttribute('aria-label', `${item.title} をYouTubeで開く`);
+  open.innerHTML = OPEN_LINK_ICON;
+  open.addEventListener('click', (e) => e.stopPropagation()); // 行クリック(再生)を発火させない
+  // リンク上のEnterキーで行の再生処理が動かないようにする(リンク本来の動作は残す)
+  open.addEventListener('keydown', (e) => e.stopPropagation());
+
+  // タイトルとリンクボタンを1行に並べる
+  const titleRow = document.createElement('div');
+  titleRow.className = 'item-title-row';
+  titleRow.append(title, open);
+
+  info.append(titleRow, meta);
 
   // URLコピーボタン
   const copy = document.createElement('button');
@@ -574,6 +592,13 @@ function createItemElement(listId, item) {
   li.append(handle, img, info, copy, del);
   return li;
 }
+
+// 外部リンクアイコン(枠から右上へ矢印が出る形。画面の他のアイコンと同じ線画スタイル)
+const OPEN_LINK_ICON = `
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+    <path d="M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
 
 // ===== URLのコピー =====
 
