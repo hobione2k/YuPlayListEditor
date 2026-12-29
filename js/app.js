@@ -13,6 +13,8 @@ const OEMBED_BASE = 'https://www.youtube.com/oembed?format=json&url=';
 const DEFAULT_LIST_NAME = '無題の再生リスト';
 // 再生リスト名の最大文字数
 const MAX_NAME_LENGTH = 50;
+// 動画タイトルを手で編集するときの最大文字数
+const MAX_TITLE_LENGTH = 200;
 // 通知メッセージを自動で消すまでの時間(ミリ秒)
 const MESSAGE_AUTO_CLEAR_MS = 3000;
 // 画面下部の通知が消えるアニメーションの時間(ミリ秒。CSSの.toastのtransitionと揃える)
@@ -531,10 +533,23 @@ function createItemElement(listId, item) {
   // リンク上のEnterキーで行の再生処理が動かないようにする(リンク本来の動作は残す)
   open.addEventListener('keydown', (e) => e.stopPropagation());
 
-  // タイトルとリンクボタンを1行に並べる
+  // タイトル編集ボタン(鉛筆アイコン。押すとタイトルが入力欄に切り替わる)
+  // 埋め込み禁止の動画などでタイトルが自動取得できなかった場合に手入力するためのもの
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'title-edit-btn';
+  edit.title = 'タイトルを編集';
+  edit.setAttribute('aria-label', `${item.title} のタイトルを編集`);
+  edit.innerHTML = EDIT_ICON;
+  edit.addEventListener('click', (e) => {
+    e.stopPropagation(); // 行クリック(再生)を発火させない
+    startTitleEdit(listId, item, li, title);
+  });
+
+  // タイトルと編集ボタン・リンクボタンを1行に並べる
   const titleRow = document.createElement('div');
   titleRow.className = 'item-title-row';
-  titleRow.append(title, open);
+  titleRow.append(title, edit, open);
 
   info.append(titleRow, meta);
 
@@ -599,6 +614,69 @@ const OPEN_LINK_ICON = `
     <path d="M14 4h6v6M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
+
+// 編集アイコン(鉛筆。画面の他のアイコンと同じ線画スタイル)
+const EDIT_ICON = `
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+    <path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M13 7l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+
+// ===== タイトルの手動編集 =====
+
+// 動画のタイトル表示を入力欄に切り替えて編集を始める
+//   Enterキーまたはフォーカスが外れたら確定、Escキーで取り消し
+//   空欄で確定した場合は元のタイトルのまま変えない
+function startTitleEdit(listId, item, li, titleEl) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'item-title-input';
+  input.value = item.title;
+  input.maxLength = MAX_TITLE_LENGTH;
+  input.setAttribute('aria-label', '動画タイトル');
+
+  // 確定・取り消しが二重に動かないようにする(Enter確定後のblurなど)
+  let finished = false;
+  const finish = (save) => {
+    if (finished) return;
+    finished = true;
+    const trimmed = input.value.trim();
+    if (save && trimmed && trimmed !== item.title) {
+      item.title = trimmed;
+      savePlaylists();
+      // 再生中の動画なら、プレイヤー下のタイトルも新しいタイトルにする
+      if (playing && playing.listId === listId && playing.videoId === item.id) {
+        setMarqueeText(nowPlayingEl, item.title);
+        const iframe = playerEl.querySelector('iframe');
+        if (iframe) iframe.title = item.title;
+      }
+    }
+    // 編集中に行が画面から消えていた(リストの描き直しなど)場合は、描き直さずに終わる
+    if (!li.isConnected) return;
+    // 行を作り直してタイトル表示(読み上げ用ラベル含む)を反映し、編集ボタンにフォーカスを戻す
+    const newLi = createItemElement(listId, item);
+    li.replaceWith(newLi);
+    newLi.querySelector('.title-edit-btn').focus();
+  };
+
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // 行のキー操作(Alt+↑↓での並べ替えなど)を動かさない
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      finish(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      finish(false);
+    }
+  });
+  input.addEventListener('blur', () => finish(true));
+  // 入力欄のクリックで行の再生処理が動かないようにする
+  input.addEventListener('click', (e) => e.stopPropagation());
+
+  titleEl.replaceWith(input);
+  input.focus();
+  input.select();
+}
 
 // ===== URLのコピー =====
 

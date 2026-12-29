@@ -807,8 +807,9 @@ body.is-file-dragging::before {
   margin-bottom: 4px;
 }
 
-/* YouTubeで開くボタン(タイトル横の小さなアイコンリンク) */
-.open-link {
+/* YouTubeで開くボタン・タイトル編集ボタン(タイトル横の小さなアイコン) */
+.open-link,
+.title-edit-btn {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -820,9 +821,33 @@ body.is-file-dragging::before {
 }
 
 .open-link:hover,
-.open-link:focus-visible {
+.open-link:focus-visible,
+.title-edit-btn:hover,
+.title-edit-btn:focus-visible {
   color: #fff;
   background: var(--accent);
+}
+
+/* タイトル編集ボタンはbutton要素なので、既定の枠・余白を消してリンクボタンと見た目を揃える */
+.title-edit-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+/* タイトル編集中の入力欄(タイトル表示と置き換わる) */
+.item-title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
 }
 
 .item-title {
